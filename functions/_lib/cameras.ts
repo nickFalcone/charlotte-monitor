@@ -19,7 +19,7 @@ const SC_DIRECTIONS: Record<string, string> = {
 const CACHE_TTL_SECONDS = 3600;
 
 export const NCDOT_CAMERAS_CACHE_KEY = 'cameras:ncdot:drivenc';
-export const SCDOT_CAMERAS_CACHE_KEY = 'cameras:scdot:511sc';
+export const SCDOT_CAMERAS_CACHE_KEY = 'cameras:scdot:511sc:v2';
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -84,6 +84,7 @@ export function transformScdotCameras(features: unknown[]): TrafficCamera[] {
     }
 
     const direction = text(properties.direction);
+    const videoUrl = text(properties.https_url);
     return [
       {
         id: `scdot-${properties.name}`,
@@ -95,6 +96,7 @@ export function transformScdotCameras(features: unknown[]): TrafficCamera[] {
         lat: lat as number,
         lng: lng as number,
         imageUrl,
+        ...(isHttpsUrl(videoUrl) && { videoUrl }),
       },
     ];
   });

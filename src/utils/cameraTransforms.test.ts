@@ -29,6 +29,7 @@ const scFeature = (props: Record<string, unknown> = {}, coords = [-80.982656, 34
     direction: 'SB',
     jurisdiction: 'Rock Hill',
     image_url: 'https://scdotsnap.us-east-1.skyvdn.com/thumbs/40002.flv.png',
+    https_url: 'https://s18.us-east-1.skyvdn.com/rtplive/40002/playlist.m3u8',
     active: true,
     ...props,
   },
@@ -123,6 +124,27 @@ describe('transformScdotCameras', () => {
       lat: 34.913641,
       lng: -80.982656,
     });
+  });
+});
+
+describe('live video URLs', () => {
+  it('passes through the SC https stream', () => {
+    expect(transformScdotCameras([scFeature()])[0].videoUrl).toBe(
+      'https://s18.us-east-1.skyvdn.com/rtplive/40002/playlist.m3u8'
+    );
+  });
+
+  it('omits a missing or non-https SC stream but keeps the camera', () => {
+    const result = transformScdotCameras([
+      scFeature({ https_url: undefined }),
+      scFeature({ https_url: 'rtmp://s18.us-east-1.skyvdn.com/rtplive/40002' }),
+    ]);
+    expect(result.map(c => c.videoUrl)).toEqual([undefined, undefined]);
+  });
+
+  it('never offers NC streams, which refuse outside requests', () => {
+    const view = { Url: 'https://www.drivenc.gov/x', Status: 'Enabled', VideoUrl: 'https://a/b' };
+    expect(transformNcdotCameras([ncRecord({ Views: [view] })])[0].videoUrl).toBeUndefined();
   });
 });
 
