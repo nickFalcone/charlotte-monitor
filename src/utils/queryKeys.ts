@@ -29,6 +29,13 @@ export const queryKeys = {
   },
 
   /**
+   * Traffic camera queries
+   */
+  cameras: {
+    bySource: (source: string) => ['cameras', source] as const,
+  },
+
+  /**
    * Weather-related queries
    */
   weather: {
