@@ -180,7 +180,6 @@ charlotte-watch/
 │   └── _headers              # CSP and security headers
 └── docs/                     # Documentation
     ├── DEVELOPMENT.md
-    ├── DEPLOYMENT.md
     ├── CONVENTIONS_*.md
     └── GUIDE_*.md
 ```
@@ -224,7 +223,7 @@ Deploys automatically via GitHub Actions on push to `master` (production) and on
 3. Set environment variables in the Cloudflare Pages dashboard (same keys as `.dev.vars`)
 4. Push to `master` or open a PR
 
-See [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) for full instructions, including the cache warmer worker deployment.
+The cache warmer worker is deployed separately with `npm run deploy:cache-warmer`. See [docs/CLOUDFLARE_KV_CACHING.md](./docs/CLOUDFLARE_KV_CACHING.md) for its secrets, schedule, and manual trigger.
 
 ---
 

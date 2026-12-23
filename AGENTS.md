@@ -100,7 +100,7 @@ Read the relevant guide first:
 | Creating a new widget | [Widget Guide](./docs/GUIDE_WIDGETS.md) |
 | Adding a new alert source | [Alert Sources Guide](./docs/ADDING_ALERT_SOURCES.md) |
 | Integrating a new external API | [API Integration Guide](./docs/GUIDE_API_INTEGRATION.md) |
-| Deploying or configuring env vars | [Deployment](./docs/DEPLOYMENT.md) |
+| Deploying or configuring env vars | [Deployment](./README.md#deployment) |
 | Map/tile layer changes | [Map Tiles](./docs/MAP_TILES.md) |
 | Using or adding icons | [Icons](./docs/ICONS.md) |
 | Adding external origins or changing CSP | [CSP and security headers](./docs/CSP_AND_HEADERS.md) |
@@ -148,20 +148,6 @@ If tests fail, fix them before marking your work complete. Do not ignore test fa
 Ask the user. It's better to clarify requirements than to make assumptions.
 
 ## Common Patterns
-
-### Adding a Query
-
-1. Add key to `src/utils/queryKeys.ts`
-2. Create service function in `src/utils/` (e.g., `src/utils/myThingApi.ts`)
-3. Use in component with `useQuery({ queryKey: queryKeys.yourKey, queryFn: serviceFunction })`
-
-### Adding a Widget
-
-1. Read [Widget Guide](./docs/GUIDE_WIDGETS.md)
-2. Create component in `src/components/widgets/`
-3. Create matching `.styles.ts` file
-4. Add to grid in `App.tsx`
-5. Add tests
 
 ### Handling Errors
 
