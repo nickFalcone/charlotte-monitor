@@ -188,12 +188,11 @@ The production build:
 2. Bundles with Vite (minification, code splitting, tree shaking)
 3. Outputs to `dist/` folder
 
-Cloudflare Pages runs this automatically on every push to `main`.
+GitHub Actions runs this and deploys the result to Cloudflare Pages on every push to `master`.
 
 ## Deployment
 
-See deployment documentation for:
-- Environment variables
-- Cloudflare Pages configuration
-- Function deployment
-- Custom domain setup
+See:
+- [Deployment](../README.md#deployment) for Cloudflare Pages and GitHub Actions setup
+- [Environment Variables](../README.md#environment-variables) for the required API keys
+- [Server-Side Caching](./CLOUDFLARE_KV_CACHING.md) for KV setup and cache warmer worker deployment
