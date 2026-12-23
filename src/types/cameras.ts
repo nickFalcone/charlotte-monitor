@@ -12,4 +12,6 @@ export interface TrafficCamera {
   lat: number;
   lng: number;
   imageUrl: string;
+  /** HLS stream, only for sources whose streams other sites can load (SCDOT). */
+  videoUrl?: string;
 }

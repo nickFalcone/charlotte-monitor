@@ -19,6 +19,20 @@ export const SnapshotImage = styled.img`
   border-radius: 8px;
 `;
 
+export const SnapshotVideo = styled.video`
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 8px;
+  background: #000;
+`;
+
+export const FooterActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+`;
+
 export const SnapshotFallback = styled.div`
   display: flex;
   align-items: center;

@@ -14,8 +14,10 @@ import closeIcon from '../../assets/icons/close.svg';
 import pauseIcon from '../../assets/icons/pause.svg';
 import playIcon from '../../assets/icons/play.svg';
 import { cameraName } from './cameraUtils';
+import { LiveVideo } from './LiveVideo';
 import {
   CameraClose,
+  FooterActions,
   RefreshButton,
   SnapshotFallback,
   SnapshotFooter,
@@ -31,21 +33,41 @@ function Snapshot({ camera }: { camera: TrafficCamera }) {
   // Remember which URL failed, so the next refresh tries again
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const src = `${camera.imageUrl}?t=${minute}`;
+  const [live, setLive] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
 
   useEffect(() => {
-    if (paused) return;
+    if (paused || live) return;
     const timer = setInterval(() => setMinute(currentMinute()), REFRESH_MS);
     return () => clearInterval(timer);
-  }, [paused]);
+  }, [paused, live]);
 
   const togglePaused = () => {
     if (paused) setMinute(currentMinute());
     setPaused(!paused);
   };
 
+  const toggleLive = () => {
+    if (live) setMinute(currentMinute());
+    setVideoFailed(false);
+    setLive(!live);
+  };
+
+  const handleVideoError = () => {
+    setMinute(currentMinute());
+    setVideoFailed(true);
+    setLive(false);
+  };
+
   return (
     <>
-      {failedSrc === src ? (
+      {live && camera.videoUrl ? (
+        <LiveVideo
+          src={camera.videoUrl}
+          label={`Live traffic camera video, ${cameraName(camera)}`}
+          onError={handleVideoError}
+        />
+      ) : failedSrc === src ? (
         <SnapshotFallback>Snapshot unavailable</SnapshotFallback>
       ) : (
         <SnapshotImage
@@ -57,15 +79,26 @@ function Snapshot({ camera }: { camera: TrafficCamera }) {
       <SnapshotFooter>
         <Dialog.Description asChild>
           <div>
-            <div>Snapshot</div>
+            <div>{live ? 'Live video' : 'Snapshot'}</div>
             <div>Source: {camera.source}</div>
           </div>
         </Dialog.Description>
-        <RefreshButton type="button" onClick={togglePaused}>
-          <img src={paused ? playIcon : pauseIcon} alt="" aria-hidden />
-          {paused ? 'Resume refresh' : 'Pause refresh'}
-        </RefreshButton>
+        <FooterActions>
+          {camera.videoUrl && (
+            <RefreshButton type="button" onClick={toggleLive}>
+              {!live && <img src={playIcon} alt="" aria-hidden />}
+              {live ? 'Show snapshot' : 'Play live video'}
+            </RefreshButton>
+          )}
+          {!live && (
+            <RefreshButton type="button" onClick={togglePaused}>
+              <img src={paused ? playIcon : pauseIcon} alt="" aria-hidden />
+              {paused ? 'Resume refresh' : 'Pause refresh'}
+            </RefreshButton>
+          )}
+        </FooterActions>
       </SnapshotFooter>
+      <ModalText role="status">{videoFailed && 'Live video unavailable'}</ModalText>
     </>
   );
 }

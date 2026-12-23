@@ -73,3 +73,15 @@ enabled. The SC area has 44 active cameras.
 Function tests (missing key, upstream errors, non-array, county filter, bounding box
 and `active` filter, label building, KV hit) and UI tests (toggle, markers, alt text,
 image error fallback, keyboard access). `npm run check:fix` and `npm test` pass.
+
+## Follow-up: SCDOT live video
+
+Supersedes the "video/HLS" non-goal for SCDOT only. NC streams refused outside requests
+with 401, so NC stays on snapshots.
+
+- The dialog opens on the snapshot; "Play live video" starts the HLS stream, muted, with
+  controls. Nothing autoplays before that. A fatal error returns to the snapshot with
+  "Live video unavailable".
+- `hls.js` (`^1.7.5`) is imported only when play is pressed; native HLS is the fallback.
+- CSP: `s18`, `s19`, `s20.us-east-1.skyvdn.com` in `connect-src` and `media-src`;
+  `blob:` in `media-src` and `worker-src`.
