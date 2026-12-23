@@ -28,6 +28,13 @@ import { isCFDIncidentTweet } from './src/utils/cfdFilters';
 import { isWithinLast24Hours } from './src/utils/twitterFilters';
 import { extractLocationFromTweet } from './src/utils/cfdAddressParser';
 import { geocodeAddress } from './functions/_lib/hereGeocode';
+import {
+  cachedCameraResponse,
+  loadScdotCameras,
+  ncdotCamerasResponse,
+  SCDOT_CAMERAS_CACHE_KEY,
+  type CameraCache,
+} from './functions/_lib/cameras';
 
 // In-memory TTL cache for dev plugins (mirrors KV caching in production)
 interface DevCacheEntry {
@@ -1162,6 +1169,32 @@ function googlePollenPlugin(env: Record<string, string>): Plugin {
   };
 }
 
+// Dev-only stand-in for the traffic camera Pages Functions (no KV cache)
+function trafficCameraPlugin(env: Record<string, string>): Plugin {
+  // Never writes, so every dev request goes upstream
+  const noCache: CameraCache = { get: async () => null, put: async () => {} };
+
+  return {
+    name: 'traffic-cameras',
+    configureServer(server) {
+      const routes: Record<string, () => Promise<Response>> = {
+        '/api/ncdot-cameras': () => ncdotCamerasResponse(noCache, env.DRIVENC_API_KEY),
+        '/api/scdot-cameras': () =>
+          cachedCameraResponse(noCache, SCDOT_CAMERAS_CACHE_KEY, loadScdotCameras),
+      };
+
+      for (const [path, respond] of Object.entries(routes)) {
+        server.middlewares.use(path, async (_req, res) => {
+          const response = await respond();
+          res.statusCode = response.status;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(await response.text());
+        });
+      }
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   // Load env vars (including non-VITE_ prefixed ones for proxy config)
   const env = loadEnv(mode, process.cwd(), '');
@@ -1178,6 +1211,7 @@ export default defineConfig(({ mode }) => {
       googleAirQualityPlugin(env),
       googlePollenPlugin(env),
       dukeOutagePlugin(env),
+      trafficCameraPlugin(env),
     ],
     test: {
       environment: 'happy-dom',

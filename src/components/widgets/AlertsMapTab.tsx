@@ -1,4 +1,5 @@
-import React, { useMemo, useRef, useCallback, useEffect } from 'react';
+import React, { useMemo, useRef, useCallback, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useAlertSeverityConfig } from '../../hooks';
 import {
   MapContainer as LeafletMapContainer,
@@ -10,6 +11,11 @@ import {
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { GenericAlert } from '../../types/alerts';
+import type { CameraSource, TrafficCamera } from '../../types/cameras';
+import { fetchCameras } from '../../utils/camerasApi';
+import { queryKeys } from '../../utils/queryKeys';
+import { CameraDialog } from './CameraDialog';
+import { CameraLayer } from './CameraLayer';
 import { BaseMapTileLayer } from './BaseMapTileLayer';
 import { MapRecenterButton, TileAccessibilityHandler } from '../common';
 import { CHARLOTTE_CENTER } from '../../utils/mapConstants';
@@ -22,11 +28,25 @@ import {
 } from './alertsMapUtils';
 import {
   AlertsFullMapContainer,
-  NoGeoAlertsContainer,
   MapControlsOverlay,
+  CameraControlsOverlay,
+  CameraNotice,
+  CameraStatus,
+  CameraToggle,
 } from './AlertsMapTab.styles';
 
 const DEFAULT_ZOOM = 11;
+const CAMERA_LIST_REFRESH_MS = 1000 * 60 * 60;
+
+function useCameras(source: CameraSource, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.cameras.bySource(source),
+    queryFn: ({ signal }) => fetchCameras(source, signal),
+    enabled,
+    staleTime: CAMERA_LIST_REFRESH_MS,
+    refetchInterval: CAMERA_LIST_REFRESH_MS,
+  });
+}
 
 interface AlertWithGeo {
   alert: GenericAlert;
@@ -44,6 +64,16 @@ export interface AlertsMapTabProps {
 export function AlertsMapTab({ alerts, onAlertSelect, active }: AlertsMapTabProps) {
   const alertSeverityConfig = useAlertSeverityConfig();
   const mapRef = useRef<L.Map | null>(null);
+  const [showCameras, setShowCameras] = useState(false);
+  const [selectedCamera, setSelectedCamera] = useState<TrafficCamera | null>(null);
+  const ncdot = useCameras('NCDOT', showCameras);
+  const scdot = useCameras('SCDOT', showCameras);
+
+  const cameras = useMemo(
+    () => [...(ncdot.data ?? []), ...(scdot.data ?? [])],
+    [ncdot.data, scdot.data]
+  );
+  const failedSources = [ncdot.isError && 'NCDOT', scdot.isError && 'SCDOT'].filter(Boolean);
 
   // Filter alerts to those with coordinates
   const geoAlerts: AlertWithGeo[] = useMemo(() => {
@@ -98,12 +128,25 @@ export function AlertsMapTab({ alerts, onAlertSelect, active }: AlertsMapTabProp
     fitMapToBounds();
   }, [fitMapToBounds]);
 
-  if (geoAlerts.length === 0) {
-    return <NoGeoAlertsContainer>No geo-located alerts</NoGeoAlertsContainer>;
-  }
-
   return (
     <AlertsFullMapContainer>
+      {/* Before the map in the DOM, so keyboard users reach the toggle before the markers */}
+      <CameraControlsOverlay>
+        <CameraStatus role="status">
+          {showCameras &&
+            failedSources.map(source => (
+              <CameraNotice key={String(source)}>{source} cameras unavailable</CameraNotice>
+            ))}
+        </CameraStatus>
+        <CameraToggle
+          type="button"
+          aria-pressed={showCameras}
+          onClick={() => setShowCameras(shown => !shown)}
+        >
+          Show cameras
+        </CameraToggle>
+      </CameraControlsOverlay>
+
       <LeafletMapContainer
         center={CHARLOTTE_CENTER}
         zoom={DEFAULT_ZOOM}
@@ -223,7 +266,11 @@ export function AlertsMapTab({ alerts, onAlertSelect, active }: AlertsMapTabProp
             </Marker>
           );
         })}
+
+        {showCameras && <CameraLayer cameras={cameras} onSelect={setSelectedCamera} />}
       </LeafletMapContainer>
+
+      <CameraDialog camera={selectedCamera} onClose={() => setSelectedCamera(null)} />
 
       <MapControlsOverlay>
         <MapRecenterButton
