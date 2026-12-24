@@ -6,7 +6,7 @@ Real-time Charlotte, NC dashboard (weather, traffic, alerts) built with React, T
 
 This file provides instructions for AI coding agents working on the Charlotte Monitor dashboard.
 
-**Important:** `CLAUDE.md` is a symlink to this file. **NEVER edit CLAUDE.md directly** — only modify `AGENTS.md` when explicitly instructed by the user. Both files show identical content, but all edits must go through `AGENTS.md`.
+`CLAUDE.md` is a symlink to this file, so make edits in `AGENTS.md`. Keep it accurate: if a change makes something here wrong, fix it in the same change.
 
 ## Critical Rules
 
@@ -14,10 +14,10 @@ This file provides instructions for AI coding agents working on the Charlotte Mo
 **Always use `src/utils/queryKeys.ts`, never inline strings**
 
 ```typescript
-// ❌ Bad
+// Bad
 useQuery(['weather'], fetchWeather)
 
-// ✅ Good (TanStack Query v5 object syntax)
+// Good (TanStack Query v5 object syntax)
 useQuery({ queryKey: queryKeys.weather.current(lat, lng), queryFn: () => fetchWeather(lat, lng) })
 ```
 
@@ -47,7 +47,7 @@ Never write emojis in:
 - UI text or labels
 - Accessibility labels
 
-For visual elements, use SVG icons from `src/assets/icons/`. For accessibility labels, use plain text descriptions (e.g., "Warning" not "⚠️").
+For visual elements, use SVG icons from `src/assets/icons/`. For accessibility labels, use plain text descriptions (e.g., "Warning" instead of a warning-sign emoji).
 
 ### 6. Do Not Create or Modify SVG Files
 **Unless the user explicitly instructs you to**
@@ -66,25 +66,6 @@ All UI changes must include:
 - No emojis in UI text
 
 See [Accessibility](./docs/ACCESSIBILITY.md) for full requirements.
-
-### 8. No Git Commits
-**Do NOT create commits, branches, or PRs unless explicitly requested**
-
-The user manages version control manually. After making changes:
-- Do NOT run `git add`, `git commit`, or `git push`
-- Do NOT create branches or pull requests
-- DO run `npm run check:fix` to validate your changes
-
-### 9. Use Plan Mode for Complex Changes
-**For features touching 3+ files or requiring architectural decisions**
-
-Before implementing changes that:
-- Modify 3 or more files
-- Require architectural decisions
-- Add new features (not bug fixes)
-- Could be implemented multiple ways
-
-Propose a plan first so the user can approve the approach.
 
 ## Development Workflow
 
@@ -128,7 +109,6 @@ If tests fail, fix them before marking your work complete. Do not ignore test fa
 
 - Adding new npm packages
 - Modifying `public/_headers` (CSP)
-- Creating git commits, branches, or PRs
 - Adding new external API integrations
 - Changing build configuration
 - Modifying SVG files
@@ -139,13 +119,13 @@ If tests fail, fix them before marking your work complete. Do not ignore test fa
 - Bug fixes in existing code
 - Updating existing dependencies (minor/patch versions)
 - Adding tests for existing code
-- Refactoring within a single component (same functionality)
+- Refactoring that keeps the same functionality
 - Fixing TypeScript/ESLint errors
-- Updating documentation (except CLAUDE.md)
+- Updating documentation
 
 ### When in Doubt
 
-Ask the user. It's better to clarify requirements than to make assumptions.
+Make the reasonable choice, carry on, and say what you assumed. Stop to ask only when the answer would change what gets built and the code or docs don't settle it.
 
 ## Common Patterns
 

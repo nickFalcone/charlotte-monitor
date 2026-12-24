@@ -80,9 +80,7 @@ npm run build        # Creates dist/ folder
 npm run preview      # Serves production build locally
 ```
 
-## Git Workflow (For Human Developers)
-
-**Note:** AI agents should NOT run git commands. Only humans commit code.
+## Git Workflow
 
 ```bash
 # 1. Make changes
