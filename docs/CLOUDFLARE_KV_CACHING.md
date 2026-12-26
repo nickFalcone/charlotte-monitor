@@ -19,7 +19,7 @@ Client  -->  Pages Function  -->  KV CACHE hit?  --yes-->  return cached respons
 ```
 
 - **Cache reads/writes are wrapped in try/catch.** A KV failure never blocks the response; it logs the error and falls through to the upstream path.
-- **No stale-while-revalidate.** Simple "hit or miss" strategy for most endpoints. The news endpoint uses a separate write path (see Cache warming below).
+- **No stale-while-revalidate.** Simple "hit or miss" strategy for most endpoints. The news, Twitter and HERE traffic endpoints are read-only and use a separate write path (see Cache warming below).
 - **Client-side React Query is unchanged.** Clients still refetch on their normal intervals; they just receive cached server responses faster.
 
 ---
@@ -30,7 +30,7 @@ These steps must be completed in the Cloudflare dashboard before caching works i
 
 1. **Create a KV namespace** -- Workers & Pages > KV > Create namespace. Name: `CHARLOTTE_MONITOR_CACHE`.
 2. **Bind to Pages project** -- Workers & Pages > Pages > project > Settings > Functions > KV namespace bindings. Variable name: `CACHE`, namespace: `CHARLOTTE_MONITOR_CACHE`. Bind for both Production and Preview.
-3. **Environment variables** -- Caching does not change which env vars are required. All upstream API keys (`RAPIDAPI_KEY`, `OPENAI_API_KEY`/`ANTHROPIC_API_KEY`, `DUKE_OUTAGE_AUTH`, `TRANSIT_LAND_API_KEY`, `HERE_API_KEY`, etc.) are still needed for cache misses.
+3. **Environment variables** -- Caching does not change which env vars are required. The upstream API keys (`OPENAI_API_KEY`/`ANTHROPIC_API_KEY`, `DUKE_OUTAGE_AUTH`, `TRANSIT_LAND_API_KEY`, etc.) are still needed for cache misses. `RAPIDAPI_KEY` and `HERE_API_KEY` are used only by the cache-warmer Worker, which has its own secrets (see Cache warming below).
 
 The TypeScript binding is already declared in `functions/_lib/env.ts`:
 ```ts
@@ -59,16 +59,16 @@ CACHE: KVNamespace;
 
 | Endpoint | File | Cache key | TTL | Notes |
 |---|---|---|---|---|
-| `GET /api/cats-twitter` | `functions/api/cats-twitter.ts` | `alerts:cats-twitter` | 6 hours (21600s) | CATS Twitter/X posts |
-| `GET /api/cfd-twitter` | `functions/api/cfd-twitter.ts` | `alerts:cfd-twitter` | 6 hours (21600s) | Charlotte Fire Department Twitter/X posts |
-| `GET /api/cms-twitter` | `functions/api/cms-twitter.ts` | `alerts:cms-twitter` | 6 hours (21600s) | Charlotte-Mecklenburg Schools Twitter/X posts |
+| `GET /api/cats-twitter` | `functions/api/cats-twitter.ts` | `alerts:cats-twitter` | 13 hours (46800s) | CATS Twitter/X posts; read-only, populated by `workers/cache-warmer.ts` every 6 hours |
+| `GET /api/cfd-twitter` | `functions/api/cfd-twitter.ts` | `alerts:cfd-twitter` | 13 hours (46800s) | Charlotte Fire Department Twitter/X posts; read-only, populated by `workers/cache-warmer.ts` every 6 hours |
+| `GET /api/cms-twitter` | `functions/api/cms-twitter.ts` | `alerts:cms-twitter` | 13 hours (46800s) | Charlotte-Mecklenburg Schools Twitter/X posts; read-only, populated by `workers/cache-warmer.ts` every 6 hours |
 
 ### Raw alert proxy endpoints
 
 | Endpoint | File | Cache key | TTL | Notes |
 |---|---|---|---|---|
 | `GET /api/duke-outages` | `functions/api/duke-outages.ts` | `alerts:duke` | 15 minutes (900s) | Single global key; includes detail enrichment |
-| `GET /api/here-flow` | `functions/api/here-flow.ts` | `alerts:here` | 15 minutes (900s) | Single key (params are fixed by allowlist) |
+| `GET /api/here-flow` | `functions/api/here-flow.ts` | `alerts:here` | 30 minutes (1800s) | Read-only; refreshed every 15 minutes by `workers/cache-warmer.ts`. Single key (params are fixed by allowlist). Returns 503 on a miss |
 | `GET /api/faa-status` | `functions/api/faa-status.ts` | `alerts:faa` | 15 minutes (900s) | Returns XML (`Content-Type: application/xml`) |
 
 ### Not cached
@@ -198,12 +198,30 @@ The cache-warmer Worker (`workers/cache-warmer.ts`) handles the heavy processing
 **Manual trigger:** `curl "https://charlotte-monitor-cache-warmer.<your-subdomain>.workers.dev/warm?secret=<CACHE_WARMING_SECRET>"`
 
 **Worker secrets** (set via `npx wrangler secret put <NAME> --config workers/wrangler.toml`):
-- `RAPIDAPI_KEY` -- OpenWebNinja Real-Time News
+- `RAPIDAPI_KEY` -- twitter241 (CATS, CFD and CMS tweets)
+- `HERE_API_KEY` -- HERE traffic flow, and map coordinates for CFD tweets
 - `OPENAI_API_KEY` -- OpenAI (default provider)
 - `CACHE_WARMING_SECRET` -- protects the `/warm` manual trigger
 - `ANTHROPIC_API_KEY` -- optional, if `AI_PROVIDER=anthropic`
 
 **View logs:** Cloudflare Dashboard > Workers & Pages > charlotte-monitor-cache-warmer > Logs
+
+---
+
+## Cache warming (Twitter endpoints)
+
+The CATS, CFD and CMS tweet endpoints share one RapidAPI quota (500 requests/month), so only the cache-warmer Worker calls RapidAPI. At 00:00, 06:00, 12:00 and 18:00 UTC it refreshes the three feeds (`functions/_lib/tweetFeeds.ts`), at most 372 requests/month. The Pages Functions only read KV and never fetch on a miss, so visitor traffic cannot use up the quota.
+
+- A failed refresh is logged and keeps the previous copy (13-hour TTL) until the next scheduled run.
+- With no KV entry, the endpoints return 503 and the dashboard shows no tweets for that source.
+- The `/warm` manual trigger refreshes news only.
+- **First deploy:** set the Worker's `RAPIDAPI_KEY` and `HERE_API_KEY` secrets and deploy the Worker before the Pages Functions. The endpoints stay empty until the Worker's first tweet refresh.
+
+---
+
+## Cache warming (HERE traffic flow)
+
+The same Worker also calls HERE every 15 minutes, on its own cron entry, and writes `alerts:here` (`functions/_lib/hereFlow.ts`). `GET /api/here-flow` only reads that key, so visitors cannot use up the metered HERE quota. Set the Worker's `HERE_API_KEY` secret and deploy the Worker before deploying the Pages site, otherwise the endpoint returns 503 and no HERE traffic alerts appear.
 
 ---
 

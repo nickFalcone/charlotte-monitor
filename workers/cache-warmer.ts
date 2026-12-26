@@ -1,8 +1,10 @@
 /**
- * Cloudflare Worker: News Cache Warmer
+ * Cloudflare Worker: News, Tweet and HERE Traffic Cache Warmer
  *
- * WRITE path: Cron -> fetch RSS feeds -> LLM parse -> write KV
- * The Pages Function (read path) serves cached data instantly.
+ * WRITE path (news, hourly): Cron -> fetch RSS feeds -> LLM parse -> write KV
+ * WRITE path (CATS/CFD/CMS tweets, every 6 hours): Cron -> fetch from RapidAPI -> write KV
+ * WRITE path (HERE traffic flow, every 15 minutes): second cron -> fetch from HERE -> write KV
+ * The Pages Functions (read path) serve cached data instantly.
  *
  * Deploy: npx wrangler deploy --config workers/wrangler.toml
  */
@@ -10,6 +12,7 @@
 /// <reference types="@cloudflare/workers-types" />
 
 import { XMLParser } from 'fast-xml-parser';
+import { refreshHereFlow } from '../functions/_lib/hereFlow';
 import { callOpenAIResponses } from '../functions/_lib/openaiResponses';
 import { callAnthropic, SUMMARY_UNAVAILABLE } from '../functions/_lib/summarizationHelpers';
 import {
@@ -17,6 +20,7 @@ import {
   OPENAI_MODEL,
   OPENAI_REASONING_EFFORT,
 } from '../functions/_lib/aiModels';
+import { isTweetRefreshDue, refreshTweetFeeds } from '../functions/_lib/tweetFeeds';
 import newsParsingPrompt from '../src/prompts/newsParsing.json';
 import { sortNewsEvents } from '../src/utils/newsApi';
 
@@ -24,12 +28,16 @@ const NEWS_PARSING_SYSTEM_PROMPT: string = newsParsingPrompt.systemPrompt;
 const MAX_ARTICLES_TO_SEND: number = newsParsingPrompt.maxArticlesToSend;
 const RSS_FEEDS: Array<{ url: string; name: string }> = newsParsingPrompt.feeds;
 const CACHE_KEY = 'news:parsed';
+/** Must match the HERE entry in `crons` in workers/wrangler.toml. */
+const HERE_FLOW_CRON = '*/15 * * * *';
 
 export interface Env {
   CACHE: KVNamespace;
   OPENAI_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
   AI_PROVIDER?: string;
+  RAPIDAPI_KEY?: string;
+  HERE_API_KEY?: string;
   CACHE_WARMING_SECRET?: string;
   SITE_URL?: string;
 }
@@ -312,7 +320,21 @@ async function warmNewsCache(
 
 export default {
   async scheduled(event: ScheduledEvent, env: Env, _ctx: ExecutionContext): Promise<void> {
+    if (event.cron === HERE_FLOW_CRON) {
+      try {
+        if (!env.HERE_API_KEY) throw new Error('HERE API key not configured');
+        await refreshHereFlow(env.CACHE, env.HERE_API_KEY);
+      } catch (error) {
+        console.error('HERE flow refresh error:', error);
+      }
+      return;
+    }
+
     console.info('Cache warming cron triggered at', new Date(event.scheduledTime).toISOString());
+    // Runs alongside the news refresh so a slow or failing one does not hold up the other
+    const tweetRefresh = isTweetRefreshDue(event.scheduledTime)
+      ? refreshTweetFeeds(env.CACHE, env)
+      : undefined;
     try {
       const result = await warmNewsCache(env);
       console.info(
@@ -321,6 +343,7 @@ export default {
     } catch (error) {
       console.error('Cache warming error:', error);
     }
+    await tweetRefresh;
   },
 
   async fetch(request: Request, env: Env): Promise<Response> {

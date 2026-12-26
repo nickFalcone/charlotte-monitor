@@ -113,11 +113,11 @@ Pages Functions use **Cloudflare KV** (`CACHE` binding) to share responses acros
 | `/api/summarize-alerts` | `summary:<model>:<hash>` (OpenAI), `summary:<hash>` (Anthropic) | 15 minutes | Alert BLUF summary, keyed by alert set hash; the OpenAI key includes the model |
 | `/api/summarize-weather` | `weather-summary:<hash>` | 15 minutes | AI weather summary, keyed by hash |
 | `/api/cats-transit` | `transit:vehicle-positions` | 60 seconds | CATS live vehicle positions |
-| `/api/cats-twitter` | `alerts:cats-twitter` | 6 hours | CATS Twitter/X posts |
-| `/api/cfd-twitter` | `alerts:cfd-twitter` | 6 hours | Charlotte Fire Department Twitter/X posts |
-| `/api/cms-twitter` | `alerts:cms-twitter` | 6 hours | Charlotte-Mecklenburg Schools Twitter/X posts |
+| `/api/cats-twitter` | `alerts:cats-twitter` | 13 hours | CATS Twitter/X posts (read-only; cache warmer refreshes every 6 hours) |
+| `/api/cfd-twitter` | `alerts:cfd-twitter` | 13 hours | Charlotte Fire Department Twitter/X posts (read-only; cache warmer refreshes every 6 hours) |
+| `/api/cms-twitter` | `alerts:cms-twitter` | 13 hours | Charlotte-Mecklenburg Schools Twitter/X posts (read-only; cache warmer refreshes every 6 hours) |
 | `/api/duke-outages` | `alerts:duke` | 15 minutes | Duke Energy outage data |
-| `/api/here-flow` | `alerts:here` | 15 minutes | HERE traffic flow |
+| `/api/here-flow` | `alerts:here` | 30 minutes | HERE traffic flow (read-only; cache warmer refreshes every 15 minutes) |
 | `/api/faa-status` | `alerts:faa` | 15 minutes | FAA airport status |
 
 ### Production setup

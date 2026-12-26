@@ -131,8 +131,8 @@ Environment variables are never bundled into client-side code. They are only rea
 | `AI_PROVIDER` | AI provider: `openai` or `anthropic` | For AI summaries |
 | `OPENAI_API_KEY` | OpenAI API key | If `AI_PROVIDER=openai` |
 | `ANTHROPIC_API_KEY` | Anthropic API key | If `AI_PROVIDER=anthropic` |
-| `RAPIDAPI_KEY` | CATS Twitter, CFD Twitter, CMS Twitter | For transit/alerts |
-| `HERE_API_KEY` | Real-time traffic flow | For HERE traffic alerts |
+| `RAPIDAPI_KEY` | CATS Twitter, CFD Twitter, CMS Twitter | For transit/alerts (in production, a cache warmer Worker secret) |
+| `HERE_API_KEY` | Real-time traffic flow, CFD tweet geocoding | For HERE traffic alerts (in production, a cache warmer Worker secret) |
 | `GOOGLE_API_KEY` | Air quality and pollen data | For Weather widget extras |
 | `DRIVENC_API_KEY` | NCDOT traffic incidents (DriveNC) | For NCDOT alerts |
 | `TRANSIT_LAND_API_KEY` | CATS Blue/Gold Line vehicle positions | For LYNX transit map |
@@ -190,7 +190,7 @@ charlotte-watch/
 
 **Backend:** Cloudflare Pages Functions (17 serverless API routes), Cloudflare KV for response caching (30 seconds to 6 hours depending on endpoint)
 
-**Cache Warmer:** A separate Cloudflare Worker (`workers/cache-warmer.ts`) pre-fetches and LLM-parses RSS news feeds on a schedule, writing results to KV so the News widget loads instantly.
+**Cache Warmer:** A separate Cloudflare Worker (`workers/cache-warmer.ts`) pre-fetches and LLM-parses RSS news feeds on a schedule, writing results to KV so the News widget loads instantly. It also refreshes the CATS, CFD and CMS tweets every 6 hours and HERE traffic flow every 15 minutes; their API routes only read KV.
 
 **Key Patterns:**
 - Centralized query keys (`src/utils/queryKeys.ts`) — never inline query key strings

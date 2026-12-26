@@ -15,10 +15,10 @@ export interface Env {
   // Transit.land API for CATS alerts
   TRANSIT_LAND_API_KEY?: string;
 
-  // HERE Maps API for traffic flow
+  // HERE Maps API. No Pages route reads it: the cache-warmer Worker uses its own secret
   HERE_API_KEY?: string;
 
-  // OpenWebNinja Real-Time News (RapidAPI)
+  // RapidAPI (tweets). No Pages route reads it: the cache-warmer Worker uses its own secret
   RAPIDAPI_KEY?: string;
 
   // AI Provider settings

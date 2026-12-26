@@ -1,4 +1,10 @@
 import type { Env } from '../_lib/env';
+import {
+  ALLOWED_IN,
+  ALLOWED_LOCATION_REFERENCING,
+  ALLOWED_MIN_JAM_FACTOR,
+  hereFlowResponse,
+} from '../_lib/hereFlow';
 
 /**
  * HERE Traffic Flow API (standard Traffic, not Advanced Traffic)
@@ -7,19 +13,13 @@ import type { Env } from '../_lib/env';
  * avoid Advanced Traffic (2,500/month) by NOT using: advancedFeatures (e.g.
  * deepCoverage), useRefReplacements, or in=corridor with those options.
  *
- * Query params are allowlisted to prevent quota abuse: only the geometry and
- * filters needed by the app are accepted. Client-controlled in, locationReferencing,
- * minJamFactor, and maxJamFactor are not forwarded; see ALLOWED_* below.
+ * Read-only: the cache-warmer Worker (workers/cache-warmer.ts) calls HERE on a cron
+ * schedule and writes to KV. This route must never call HERE itself, or anonymous
+ * requests could use up the quota.
+ *
+ * Query params are allowlisted: only the geometry and filters needed by the app are
+ * accepted, because the stored data covers nothing else. See ALLOWED_* in _lib/hereFlow.ts.
  */
-
-/** Only geometry used by CHARLOTTE_PRIORITY_ROUTES (20 km around Charlotte). */
-const ALLOWED_IN = 'circle:35.22,-80.86;r=20000';
-
-/** locationReferencing: only 'shape' is used by the app. */
-const ALLOWED_LOCATION_REFERENCING = 'shape';
-
-/** minJamFactor: only 8 is used (jam 8+ for congestion alerts). */
-const ALLOWED_MIN_JAM_FACTOR = '8';
 
 function badRequest(message: string): Response {
   return new Response(JSON.stringify({ error: message }), {
@@ -29,21 +29,12 @@ function badRequest(message: string): Response {
 }
 
 export const onRequestGet: PagesFunction<Env> = async context => {
-  const apiKey = context.env.HERE_API_KEY;
-
-  if (!apiKey) {
-    return new Response(JSON.stringify({ error: 'HERE API key not configured' }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
-
   const requestUrl = new URL(context.request.url);
   const inParam = requestUrl.searchParams.get('in');
   const locationReferencingParam = requestUrl.searchParams.get('locationReferencing');
   const minJamFactorParam = requestUrl.searchParams.get('minJamFactor');
 
-  // Allowlist: reject values not used by the app to prevent quota abuse
+  // Allowlist: reject values not used by the app
   if (inParam != null && inParam !== '' && inParam !== ALLOWED_IN) {
     return badRequest(`Invalid parameter: in must be omitted or "${ALLOWED_IN}"`);
   }
@@ -65,83 +56,7 @@ export const onRequestGet: PagesFunction<Env> = async context => {
       `Invalid parameter: minJamFactor must be omitted or "${ALLOWED_MIN_JAM_FACTOR}"`
     );
   }
-  // maxJamFactor: do not read or forward; fixed server-side behavior only
+  // maxJamFactor: do not read; fixed server-side behavior only
 
-  // Check KV cache (15min TTL shared across all clients)
-  const CACHE_KEY = 'alerts:here';
-  try {
-    const cached = await context.env.CACHE.get(CACHE_KEY);
-    if (cached) {
-      return new Response(cached, {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/json',
-          'Cache-Control': 'private, max-age=900',
-        },
-      });
-    }
-  } catch (e) {
-    console.error('KV cache read error:', e);
-  }
-
-  try {
-    const url = new URL('https://data.traffic.hereapi.com/v7/flow');
-    url.searchParams.set('in', inParam || ALLOWED_IN);
-    url.searchParams.set(
-      'locationReferencing',
-      locationReferencingParam || ALLOWED_LOCATION_REFERENCING
-    );
-    url.searchParams.set('minJamFactor', minJamFactorParam || ALLOWED_MIN_JAM_FACTOR);
-    url.searchParams.set('apiKey', apiKey);
-
-    const response = await fetch(url.toString(), {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      return new Response(
-        JSON.stringify({
-          error: `HERE API error: ${response.status}`,
-          details: errorText,
-        }),
-        {
-          status: response.status,
-          headers: { 'Content-Type': 'application/json' },
-        }
-      );
-    }
-
-    const data = await response.json();
-    const responseBody = JSON.stringify(data);
-
-    // Store in KV cache (15min TTL); failures are non-fatal
-    try {
-      await context.env.CACHE.put(CACHE_KEY, responseBody, { expirationTtl: 900 });
-    } catch (e) {
-      console.error('KV cache write error:', e);
-    }
-
-    return new Response(responseBody, {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'private, max-age=900',
-      },
-    });
-  } catch (error) {
-    return new Response(
-      JSON.stringify({
-        error: 'Failed to fetch HERE traffic flow data',
-        details: error instanceof Error ? error.message : 'Unknown error',
-      }),
-      {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' },
-      }
-    );
-  }
+  return hereFlowResponse(context.env.CACHE);
 };
