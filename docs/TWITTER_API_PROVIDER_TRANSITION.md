@@ -4,12 +4,11 @@ When switching to a new Twitter scraping API on RapidAPI, the following location
 
 ## Files to Update
 
-### 1. Cloudflare Functions (production)
+### 1. Tweet refresh (production)
 
-- `functions/api/cats-twitter.ts` - CATS tweet fetching
-- `functions/api/cms-twitter.ts` - CMS tweet fetching
+- `functions/_lib/tweetFeeds.ts` - CATS, CFD and CMS tweet fetching, run by `workers/cache-warmer.ts`
 
-These import from the shared library below.
+This imports from the shared library below. The `functions/api/*-twitter.ts` routes only read KV and need no change.
 
 ### 2. Shared parsing library
 

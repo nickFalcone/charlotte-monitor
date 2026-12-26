@@ -4,6 +4,9 @@
 # Required secrets (set via `npx wrangler secret put <NAME> --config workers/wrangler.toml`):
 #   OPENAI_API_KEY        - OpenAI API key (default provider)
 #   CACHE_WARMING_SECRET  - Secret for authenticated /warm requests
+#   RAPIDAPI_KEY          - twitter241 on RapidAPI (CATS, CFD and CMS tweets, every 6 hours)
+#   HERE_API_KEY          - HERE traffic flow (without it /api/here-flow has no data to serve)
+#                           and geocoding (map coordinates for CFD tweets)
 # Optional secrets:
 #   ANTHROPIC_API_KEY     - Anthropic API key (if AI_PROVIDER=anthropic)
 
@@ -11,9 +14,12 @@ name = "charlotte-monitor-cache-warmer"
 main = "cache-warmer.ts"
 compatibility_date = "2024-01-01"
 
-# Runs every hour (24 req/day, well within 30/day rate limit)
+# News: runs every hour (24 req/day, well within 30/day rate limit); the 00, 06, 12 and 18 UTC
+# runs also refresh the tweets.
+# HERE traffic flow: runs every 15 minutes (at most 2,976 of 5,000 free transactions/month).
+# Must match HERE_FLOW_CRON in cache-warmer.ts.
 [triggers]
-crons = ["0 * * * *"]
+crons = ["0 * * * *", "*/15 * * * *"]
 
 # Environment variables
 [vars]
